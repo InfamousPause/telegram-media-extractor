@@ -31,7 +31,7 @@ Keep these secret. Do not commit them anywhere.
 ## Installation
 
 ```bash
-git clone https://github.com/yourusername/telegram-media-extractor.git
+git clone https://github.com/InfamousPause/telegram-media-extractor.git
 cd telegram-media-extractor
 
 python3 -m venv .venv
