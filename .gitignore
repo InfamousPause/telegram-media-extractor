@@ -1,0 +1,33 @@
+# Virtual environment
+.venv/
+
+# Environment / secrets
+.env
+.env.local
+.env.*
+!.env.example
+
+# Telegram authentication
+*.session
+*.session-journal
+
+# Runtime data
+data/
+downloads/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Build artifacts
+build/
+dist/
+
+# IDE / editor
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
