@@ -328,6 +328,34 @@ RETRYABLE_ERRORS = (
 )
 
 
+class ConsoleReporter:
+    """Reports progress in the terminal. Other front ends (the web app)
+    supply an object with the same three methods."""
+
+    def start_item(
+        self,
+        current_item: int,
+        total_items: int,
+        message_id: int,
+        filename: str,
+        total_bytes: int | None,
+    ) -> DownloadProgress:
+        """Return an object with update(), info(), complete() and fail()."""
+        return DownloadProgress(
+            current_item=current_item,
+            total_items=total_items,
+            message_id=message_id,
+            filename=filename,
+            total_bytes=total_bytes,
+        )
+
+    def already_downloaded(self, message_id: int, filename: str) -> None:
+        print(f"\u2022 Message {message_id}: already downloaded ({filename})")
+
+    def unavailable(self, message_id: int) -> None:
+        print(f"\u2717 Message {message_id}: media is no longer available")
+
+
 async def download_messages(
     messages: list[Message],
     output_dir: str | Path,
@@ -335,7 +363,9 @@ async def download_messages(
     media_type: str = "all",
     quality: str | int = "best",
     retries: int = 3,
+    reporter=None,
 ) -> DownloadStats:
+    reporter = reporter or ConsoleReporter()
     folder = Path(output_dir)
     folder.mkdir(parents=True, exist_ok=True)
     manifest = Manifest(folder)
@@ -354,14 +384,14 @@ async def download_messages(
         document = select_document(message, quality)
         if isinstance(message.media, MessageMediaDocument) and document is None:
             stats.failed += 1
-            print(f"✗ Message {message.id}: media is no longer available")
+            reporter.unavailable(message.id)
             continue
 
         key = media_key(message, document)
         existing = manifest.existing_file(key)
         if existing is not None:
             stats.already_present += 1
-            print(f"• Message {message.id}: already downloaded ({existing.name})")
+            reporter.already_downloaded(message.id, existing.name)
             continue
 
         filename = build_filename(message, document)
@@ -369,13 +399,7 @@ async def download_messages(
             message.file.size if message.file else None
         )
 
-        progress = DownloadProgress(
-            current_item=idx,
-            total_items=len(wanted),
-            message_id=message.id,
-            filename=filename,
-            total_bytes=total_size,
-        )
+        progress = reporter.start_item(idx, len(wanted), message.id, filename, total_size)
 
         attempt = 0
         while True:

@@ -1,0 +1,7 @@
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+bin/teldown text eol=lf
+bin/teldownweb text eol=lf
+*.command text eol=lf

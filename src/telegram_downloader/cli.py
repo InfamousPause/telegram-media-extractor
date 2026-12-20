@@ -85,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="retries per file after network errors (default: 3)",
     )
     parser.add_argument(
+        "--gui",
+        action="store_true",
+        help="open the app in your browser instead of using the terminal",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {_package_version()}",
@@ -224,8 +229,104 @@ def _make_output_safe() -> None:
                 pass
 
 
+GUIDE = """
+Telegram Media Extractor
+========================
+Paste a message link, optionally followed by options, and press Enter.
+
+  Links
+    https://t.me/channel/100           one message
+    https://t.me/c/1234567890/511-658  a range, oldest first
+    https://t.me/c/1234567890/658-511  a range written backwards: newest first
+    Several links on one line are fine, separated by spaces.
+
+  Options (add after the link)
+    -o FOLDER     save to this folder, e.g. -o "D:\\Videos\\Show"
+    -t video      only videos   (also: photo, document, all)
+    -q 720        video quality: best, worst, or a height like 1080 / 720 / 480
+    --reverse     download every range newest first
+    -r 5          retries per file after network errors (default 3)
+    -i FILE       also read links from a text file
+
+  Examples
+    https://t.me/c/1234567890/511-658 -t video
+    https://t.me/c/1234567890/658-511 -o "D:\\Bleach" -q 720
+
+  Already-downloaded files are skipped and stopped downloads resume,
+  so you can always run the same link again.
+  Default folder: {output}
+  Type exit (or just press Enter) to quit.
+"""
+
+
+def _split_line(line: str) -> list[str]:
+    """Split like a shell, but keep Windows backslashes in paths."""
+    import shlex
+
+    lexer = shlex.shlex(line, posix=True)
+    lexer.whitespace_split = True
+    lexer.escape = ""  # backslashes are path separators, not escapes
+    return list(lexer)
+
+
+def interactive() -> int:
+    """Prompt loop used by the `teldown` shortcut."""
+    try:
+        output = load_config().download_dir
+    except ConfigError:
+        output = "(set up .env.local first)"
+    print(GUIDE.format(output=output))
+
+    code = 0
+    while True:
+        try:
+            line = input("\nLink and options > ").strip()
+        except EOFError:
+            break
+        if not line or line.lower() in ("exit", "quit", "q"):
+            break
+        if line.lower() in ("help", "?", "-h", "--help"):
+            print(GUIDE.format(output=output))
+            continue
+        try:
+            argv = _split_line(line)
+        except ValueError as exc:
+            print(f"Error: {exc} (check your quotes)")
+            continue
+        if "--gui" in argv:
+            print("Use the teldownweb shortcut to open the app in your browser.")
+            continue
+        try:
+            code = asyncio.run(main(argv))
+        except SystemExit as exc:  # argparse error or --help/--version
+            code = exc.code if isinstance(exc.code, int) else 2
+        except KeyboardInterrupt:
+            print(
+                "\nStopped. Run the same link again to resume where it stopped."
+            )
+            code = 130
+    return code
+
+
+def _quiet_library_logs() -> None:
+    # Telethon prints its own reconnect notices (e.g. "Attempt 1 at new
+    # auth_key failed") that it recovers from by itself; hide them.
+    import logging
+
+    logging.getLogger("telethon").setLevel(logging.ERROR)
+
+
 def run(argv: list[str] | None = None) -> None:
     _make_output_safe()
+    _quiet_library_logs()
+    args_list = sys.argv[1:] if argv is None else argv
+    if "--gui" in args_list:
+        from .gui import run as run_gui
+
+        run_gui([a for a in args_list if a != "--gui"])
+        return
+    if "--interactive" in args_list:
+        sys.exit(interactive())
     try:
         code = asyncio.run(main(argv))
     except KeyboardInterrupt:

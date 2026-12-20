@@ -12,6 +12,7 @@ dependencies = [
     "Telethon>=1.45,<2",
     "python-dotenv>=1.2,<2",
     "cryptg>=0.6,<1",
+    "aiohttp>=3.9,<4",
 ]
 
 [project.optional-dependencies]
@@ -19,9 +20,13 @@ dev = ["pytest>=8"]
 
 [project.scripts]
 telegram-downloader = "telegram_downloader.cli:run"
+telegram-downloader-gui = "telegram_downloader.gui:run"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+telegram_downloader = ["web/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

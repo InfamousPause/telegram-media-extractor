@@ -1,6 +1,6 @@
 # Telegram Media Extractor
 
-A command-line tool that downloads videos, photos and files from Telegram channels and groups using **your own Telegram account**, including private channels you are a member of and media that Telegram does not let you save directly.
+A desktop-friendly tool that downloads videos, photos and files from Telegram channels and groups using **your own Telegram account**, including private channels you are a member of and media that Telegram does not let you save directly.
 
 - **Public and private** channels and groups, including forum topics
 - **Single messages, ranges and backward ranges** (`100-200` or `200-100`)
@@ -10,24 +10,76 @@ A command-line tool that downloads videos, photos and files from Telegram channe
 - **Automatic retries** on dropped connections, Telegram flood limits and expired file references
 - **Filters and quality**: only videos, only photos, or pick a video quality when Telegram offers several
 - **Live progress** for each file: progress bar, speed and ETA
+- **Two ways to use it**: a browser app (`teldownweb`) or a terminal prompt (`teldown`), both one Win+R away
 - Built on [Telethon](https://github.com/LonamiWebs/Telethon) (MTProto user client), not a bot
+
+---
+
+## Quick start (Windows, no terminal needed)
+
+1. Install **Python 3.11+** from [python.org](https://www.python.org/downloads/) and tick **"Add python.exe to PATH"**.
+2. Download this repository (green **Code** button → **Download ZIP**) and unzip it somewhere permanent, e.g. `C:\Users\you\telegram-media-extractor`.
+3. Double-click **`Install shortcuts (Windows).bat`** once. It sets everything up (about a minute) and adds two Win+R shortcuts.
+4. Press **Win+R**, type **`teldownweb`**, press Enter. The app opens in your browser and walks you through connecting your Telegram account.
+
+From then on: **Win+R → `teldownweb`** for the browser app, or **Win+R → `teldown`** for the terminal version.
+
+macOS / Linux: run `./install-shortcuts.sh` once, then type `teldownweb` or `teldown` in a terminal. See [Shortcuts](#shortcuts-teldown-and-teldownweb).
 
 ---
 
 ## Contents
 
-1. [Requirements](#requirements)
-2. [Get your Telegram API credentials](#1-get-your-telegram-api-credentials)
-3. [Install](#2-install)
-4. [Configure](#3-configure)
-5. [First run and login](#4-first-run-and-login)
-6. [Usage](#usage)
-7. [Options](#options)
-8. [Supported links](#supported-links)
-9. [Resume, skip and retries](#resume-skip-and-retries)
-10. [Troubleshooting](#troubleshooting)
-11. [Development](#development)
-12. [Privacy and security](#privacy-and-security)
+1. [Quick start](#quick-start-windows-no-terminal-needed)
+2. [The browser app](#the-browser-app)
+3. [Shortcuts: teldown and teldownweb](#shortcuts-teldown-and-teldownweb)
+4. [Requirements](#requirements)
+5. [Get your Telegram API credentials](#1-get-your-telegram-api-credentials)
+6. [Install](#2-install)
+7. [Configure](#3-configure)
+8. [First run and login](#4-first-run-and-login)
+9. [Usage](#usage)
+10. [Options](#options)
+11. [Supported links](#supported-links)
+12. [Resume, skip and retries](#resume-skip-and-retries)
+13. [Troubleshooting](#troubleshooting)
+14. [Development](#development)
+15. [Privacy and security](#privacy-and-security)
+
+---
+
+## The browser app
+
+Start it with **Win+R → `teldownweb`**, by double-clicking **`Start Telegram Media Extractor.bat`** (`.command` on macOS), or with `telegram-downloader --gui`.
+
+**First time:** three short steps.
+1. Paste your API ID and API hash ([how to get them](#1-get-your-telegram-api-credentials)). They are saved to `.env.local` on your computer.
+2. Enter your phone number with country code.
+3. Enter the login code Telegram sends to your Telegram app, and your two-step verification password if you use one.
+
+**Downloading:**
+- Paste one or more message links. Each link is checked as you type, so you see straight away what will be downloaded, or what's wrong with a link.
+- Pick the folder with **Browse** (or type a path), and optionally choose Videos / Photos / Files only, a video quality, and **Newest first**.
+- Press **Start download**. Every file gets its own row that fills up as it downloads, with speed and time left; finished files turn green, files you already had are marked **Skipped**, failures are red with the reason.
+- **Stop** keeps partial files. Press **Start download** again with the same links and it continues where it stopped.
+- **Open folder** shows the downloaded files.
+
+The app runs only on your computer (`127.0.0.1`). Each start creates a new secret key that only the opened browser tab knows, so other websites can't use it. Keep the window that opened with it running while you download; close it to quit.
+
+---
+
+## Shortcuts: teldown and teldownweb
+
+| Shortcut | What it does |
+|---|---|
+| `teldownweb` | Opens the browser app |
+| `teldown` | Opens a terminal with an options guide and asks for a link. Type the link and any options on one line, e.g. `https://t.me/c/1234567890/658-511 -t video -o "D:\Videos"`. After each download it asks for the next link; type `exit` or press Enter to quit, `help` to see the guide again |
+
+**Install them once:**
+- **Windows:** double-click `Install shortcuts (Windows).bat`. It adds the project's `bin` folder to your user PATH (so Win+R and any terminal find them), creates the Python environment, and keeps any older `teldown.bat` / `teldownweb.bat` in your user folder as a `.bak` backup. If Win+R can't find them right away, sign out of Windows and back in.
+- **macOS / Linux:** run `./install-shortcuts.sh`. It links the commands into `~/.local/bin` and tells you if that folder still needs adding to your PATH.
+
+The shortcuts run the copy of the project you installed them from. If you move the folder, run the installer again. On first start, and whenever `requirements.txt` changes, they install what's needed automatically.
 
 ---
 
@@ -289,7 +341,11 @@ telegram-media-extractor/
 │   ├── input_parser.py  # Parses message links and link lists
 │   ├── downloader.py    # Media selection, resume, skip, retries, stats
 │   ├── progress.py      # Live terminal progress bar
+│   ├── gui.py           # Local web server for the browser app
+│   ├── web/index.html   # The browser app's page
 │   └── utils.py         # Shared types and file-name cleaning
+├── bin/                 # teldown / teldownweb launchers (Windows .cmd + macOS/Linux)
+├── scripts/             # First-run setup and the shortcut installer
 ├── tests/               # pytest suite
 ├── .env.example         # Settings template
 ├── pyproject.toml
@@ -301,6 +357,7 @@ telegram-media-extractor/
 ## Limitations
 
 - Files are downloaded one at a time.
+- The browser app runs one download job at a time; add all links to it at once.
 - Downloads photos and documents (videos, audio, files). Polls, stickers packs, stories and other message types are skipped.
 - Very large ranges are read in full before downloading starts.
 
