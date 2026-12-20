@@ -105,18 +105,27 @@ class DownloadProgress:
         sys.stdout.write(f"\r\033[K{line}")
         sys.stdout.flush()
 
-    def complete(self, saved_name: str, final_size: int | None = None) -> None:
-        size = final_size or self.total_bytes
-        size_str = f" ({format_size(size)})" if size else ""
-        if self.is_tty:
-            sys.stdout.write(f"\r\033[K✓ Message {self.message_id}: {saved_name}{size_str}\n")
-        else:
-            sys.stdout.write(f"✓ Message {self.message_id}: {saved_name}{size_str}\n")
+    def _line(self, text: str) -> None:
+        prefix = "\r\033[K" if self.is_tty else ""
+        sys.stdout.write(f"{prefix}{text}\n")
         sys.stdout.flush()
 
+    def complete(
+        self,
+        saved_name: str,
+        final_size: int | None = None,
+        note: str | None = None,
+    ) -> None:
+        size = final_size or self.total_bytes
+        size_str = f" ({format_size(size)})" if size else ""
+        note_str = f" — {note}" if note else ""
+        self._line(f"✓ Message {self.message_id}: {saved_name}{size_str}{note_str}")
+
+    def info(self, text: str) -> None:
+        """Print a status line (retry, flood wait) without ending the item."""
+        self._line(f"  ! {text}")
+        # Restart speed measurement after a pause.
+        self.last_update_time = 0.0
+
     def fail(self, error_message: str) -> None:
-        if self.is_tty:
-            sys.stdout.write(f"\r\033[K✗ Message {self.message_id}: {error_message}\n")
-        else:
-            sys.stdout.write(f"✗ Message {self.message_id}: {error_message}\n")
-        sys.stdout.flush()
+        self._line(f"✗ Message {self.message_id}: {error_message}")

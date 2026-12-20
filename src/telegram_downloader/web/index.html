@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram Media Extractor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%235B3DF5'/%3E%3Cpath d='M16 7v13m-6-6 6 6 6-6M9 25h14' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --fog: #EEF1F4;
+    --panel: #FFFFFF;
+    --ink: #1B2430;
+    --ink-2: #4A5566;
+    --ink-3: #8A94A6;
+    --line: #D9DEE6;
+    --violet: #5B3DF5;
+    --violet-ink: #3F25C9;
+    --violet-wash: #E9E5FE;
+    --green: #1F8A5B;
+    --green-wash: #DDF1E7;
+    --rust: #C2412D;
+    --rust-wash: #F8E3DF;
+    --amber: #A86A00;
+    --amber-wash: #FBEFD5;
+    --display: "Bahnschrift", "DIN Alternate", "DIN 2014", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+    --radius-s: 6px;
+    --radius-l: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--fog);
+    color: var(--ink);
+    font: 15px/1.5 var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  a { color: var(--violet-ink); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+
+  /* ---------- Top bar ---------- */
+  .bar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 28px;
+    background: var(--ink); color: #fff;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+  .brand svg { flex: none; }
+  .brand b {
+    font: 600 19px/1 var(--display);
+    letter-spacing: .01em;
+  }
+  .account { display: flex; align-items: center; gap: 14px; font-size: 14px; color: #C9D1DD; }
+  .account strong { color: #fff; font-weight: 600; }
+  .link-btn {
+    background: none; border: 0; padding: 4px 2px; cursor: pointer;
+    color: #C9D1DD; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .link-btn:hover { color: #fff; }
+
+  /* ---------- Buttons & fields ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid transparent; border-radius: var(--radius-s);
+    padding: 10px 18px; font-weight: 600; cursor: pointer;
+    transition: background-color .15s, border-color .15s;
+  }
+  .btn-primary { background: var(--violet); color: #fff; }
+  .btn-primary:hover { background: var(--violet-ink); }
+  .btn-primary:disabled { background: #B5AAF7; cursor: not-allowed; }
+  .btn-quiet { background: var(--panel); border-color: var(--line); color: var(--ink); }
+  .btn-quiet:hover { border-color: var(--ink-3); }
+  .btn-stop { background: var(--panel); border-color: var(--rust); color: var(--rust); }
+  .btn-stop:hover { background: var(--rust-wash); }
+  .btn-wide { width: 100%; padding: 13px 18px; font-size: 16px; }
+
+  .field { display: block; margin-bottom: 18px; }
+  .field-name { display: block; font-weight: 600; margin-bottom: 6px; }
+  .field-help { display: block; color: var(--ink-2); font-size: 13.5px; margin-top: 6px; }
+  input[type=text], input[type=password], input[type=tel], textarea, select {
+    width: 100%; background: #fff;
+    border: 1px solid var(--line); border-radius: var(--radius-s);
+    padding: 10px 12px;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--violet); outline: 2px solid var(--violet-wash); outline-offset: 0; }
+  textarea { resize: vertical; min-height: 128px; line-height: 1.45; font-size: 14px; }
+  .row { display: flex; gap: 8px; }
+  .row > input { flex: 1; min-width: 0; }
+
+  .alert {
+    border-radius: var(--radius-s); padding: 10px 12px; margin-bottom: 16px;
+    background: var(--rust-wash); color: #7E2416; font-size: 14px;
+  }
+
+  /* ---------- Sign-in steps ---------- */
+  .onboard { max-width: 520px; margin: 56px auto; padding: 0 20px; }
+  .steps { display: flex; gap: 6px; margin-bottom: 22px; }
+  .steps span { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+  .steps span.on { background: var(--violet); }
+  .card {
+    background: var(--panel); border-radius: var(--radius-l);
+    padding: 30px 32px 32px; border: 1px solid var(--line);
+  }
+  .card h1 { font: 600 30px/1.15 var(--display); margin: 0 0 6px; }
+  .card .lead { color: var(--ink-2); margin: 0 0 24px; }
+  .howto { margin: 0 0 24px; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
+  .howto li { margin-bottom: 6px; }
+  .card .after { margin-top: 18px; text-align: center; font-size: 14px; }
+  .card .after .link-btn { color: var(--ink-2); }
+  .card .after .link-btn:hover { color: var(--ink); }
+  .stepno { font: 500 14px/1 var(--display); color: var(--ink-3); margin-bottom: 12px; }
+
+  /* ---------- Workspace ---------- */
+  .work {
+    display: grid; grid-template-columns: 380px minmax(0, 1fr);
+    gap: 24px; padding: 24px 28px 40px; max-width: 1360px; margin: 0 auto;
+    align-items: start;
+  }
+  .side { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 22px; position: sticky; top: 16px; }
+  .side h2, .queue-head h2 { font: 600 22px/1.2 var(--display); margin: 0 0 16px; }
+
+  .checks { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; }
+  .checks li { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--fog); }
+  .checks li:first-child { border-top: 0; }
+  .checks .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; background: var(--green); }
+  .checks li.bad .dot { background: var(--rust); }
+  .checks li.bad { color: #7E2416; }
+  .checks .what { color: var(--ink-2); }
+  .checks .what b { color: var(--ink); font-weight: 600; }
+
+  .segmented { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--radius-s); overflow: hidden; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented label { text-align: center; padding: 8px 4px; cursor: pointer; font-size: 14px; border-left: 1px solid var(--line); background: #fff; }
+  .segmented label:first-of-type { border-left: 0; }
+  .segmented input:checked + label { background: var(--violet-wash); color: var(--violet-ink); font-weight: 600; }
+  .segmented input:focus-visible + label { outline: 3px solid var(--violet); outline-offset: -3px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .toggle { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 22px; cursor: pointer; }
+  .toggle input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--violet); }
+  .toggle small { display: block; color: var(--ink-2); font-size: 13px; }
+
+  /* ---------- Queue ---------- */
+  .queue { min-width: 0; }
+  .queue-head {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 2;
+    background: var(--fog); padding: 14px 0 12px; margin: -14px 0 2px;
+  }
+  .queue-head h2 { margin: 0 auto 0 0; }
+  .tally { display: flex; gap: 22px; margin: 0 0 16px; padding: 16px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-l); flex-wrap: wrap; }
+  .tally div { min-width: 76px; }
+  .tally b { display: block; font: 600 30px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .tally span { color: var(--ink-2); font-size: 13.5px; }
+  .tally .t-done b { color: var(--green); }
+  .tally .t-fail b { color: var(--rust); }
+  .tally .t-total { margin-left: auto; text-align: right; }
+  .where { font-size: 13.5px; color: var(--ink-2); margin: -6px 0 14px; word-break: break-all; }
+
+  .group { margin-bottom: 18px; }
+  .group-head { display: flex; gap: 10px; align-items: baseline; padding: 0 4px 8px; flex-wrap: wrap; }
+  .group-head b { font: 600 17px/1.2 var(--display); }
+  .group-head span { color: var(--ink-2); font-size: 13.5px; }
+  .group-head .err { color: var(--rust); }
+
+  /* Each file row is its own progress bar. */
+  .file {
+    position: relative; overflow: hidden;
+    display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s);
+    padding: 10px 16px 10px 0; margin-bottom: 6px; min-height: 58px;
+  }
+  .file .fill {
+    position: absolute; inset: 0 auto 0 0; width: 0;
+    background: var(--violet-wash);
+    transition: width .35s linear;
+  }
+  .file > *:not(.fill) { position: relative; }
+  .file .num {
+    font: 600 22px/1 var(--display); font-variant-numeric: tabular-nums;
+    text-align: right; color: var(--ink-3);
+  }
+  .file .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file .sub { color: var(--ink-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file .state { text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .file .state b { display: block; font: 600 17px/1.15 var(--display); }
+
+  .file.downloading .num { color: var(--violet); }
+  .file.downloading .state b { color: var(--violet-ink); }
+  .file.done .fill { width: 100% !important; background: var(--green-wash); }
+  .file.done .num, .file.done .state b { color: var(--green); }
+  .file.skipped .fill { width: 100% !important; background: #E7EAEF; }
+  .file.skipped .state b { color: var(--ink-2); }
+  .file.failed .fill { width: 100% !important; background: var(--rust-wash); }
+  .file.failed .num, .file.failed .state b { color: var(--rust); }
+  .file.retrying .fill { background: var(--amber-wash); }
+  .file.retrying .state b { color: var(--amber); }
+  .file.stopped .state b { color: var(--amber); }
+
+  .empty {
+    border: 2px dashed var(--line); border-radius: var(--radius-l);
+    padding: 48px 32px; text-align: center; color: var(--ink-2);
+  }
+  .empty h3 { font: 600 22px/1.2 var(--display); color: var(--ink); margin: 0 0 8px; }
+  .empty p { max-width: 46ch; margin: 0 auto; }
+
+  .finish {
+    display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    background: var(--ink); color: #fff; border-radius: var(--radius-l);
+    padding: 16px 20px; margin-bottom: 16px;
+  }
+  .finish p { margin: 0 auto 0 0; }
+  .finish b { font: 600 19px/1.2 var(--display); display: block; }
+  .finish span { color: #C9D1DD; font-size: 14px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 10px 18px; border-radius: var(--radius-s);
+    font-size: 14px; max-width: 90vw;
+  }
+
+  .loading { text-align: center; padding: 120px 20px; color: var(--ink-2); }
+
+  @media (max-width: 900px) {
+    .work { grid-template-columns: 1fr; padding: 16px; }
+    .side { position: static; }
+    .bar { padding: 12px 16px; }
+    .tally .t-total { margin-left: 0; text-align: left; }
+  }
+  @media (max-width: 520px) {
+    .file { grid-template-columns: 52px minmax(0, 1fr); }
+    .file .state { grid-column: 2; text-align: left; }
+    .file .state b { display: inline; margin-right: 8px; }
+    .card { padding: 22px 20px; }
+    .account .who { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .file .fill { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#5B3DF5"/><path d="M16 7v13m-6-6 6 6 6-6M9 25h14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>Telegram Media Extractor</b>
+  </div>
+  <div class="account" id="account" hidden>
+    <span class="who">Signed in as <strong id="me-name"></strong></span>
+    <button class="link-btn" id="logout">Log out</button>
+  </div>
+</header>
+
+<main id="app">
+  <div class="loading" id="loading">Connecting to Telegram…</div>
+
+  <!-- Step 1: API credentials -->
+  <section class="onboard" id="v-setup" hidden>
+    <div class="steps" aria-hidden="true"><span class="on"></span><span></span><span></span></div>
+    <div class="card">
+      <div class="stepno">Step 1 of 3</div>
+      <h1>Connect your Telegram app keys</h1>
+      <p class="lead">The extractor signs in as you, so Telegram needs a pair of keys that belong to your account. You only do this once.</p>
+      <ol class="howto">
+        <li>Open <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org/apps</a> and log in with your phone number.</li>
+        <li>Fill in the form with any app name (for example “media-extractor”) and choose Desktop.</li>
+        <li>Copy <b>App api_id</b> and <b>App api_hash</b> into the fields below.</li>
+      </ol>
+      <div class="alert" id="setup-err" hidden></div>
+      <form id="f-setup" autocomplete="off">
+        <label class="field"><span class="field-name">API ID</span>
+          <input type="text" name="apiId" inputmode="numeric" placeholder="12345678" required></label>
+        <label class="field"><span class="field-name">API hash</span>
+          <input type="password" name="apiHash" placeholder="32 letters and digits" required spellcheck="false">
+          <span class="field-help">Saved only on this computer, in the .env.local file.</span></label>
+        <button class="btn btn-primary btn-wide" type="submit">Save keys</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Step 2: phone -->
+  <section class="onboard" id="v-phone" hidden>
+    <div class="steps" aria-hidden="true"><span class="on"></span><span class="on"></span><span></span></div>
+    <div class="card">
+      <div class="stepno">Step 2 of 3</div>
+      <h1>Log in to Telegram</h1>
+      <p class="lead">Enter the phone number of your Telegram account. Telegram will send a login code to your Telegram app.</p>
+      <div class="alert" id="phone-err" hidden></div>
+      <form id="f-phone">
+        <label class="field"><span class="field-name">Phone number</span>
+          <input type="tel" name="phone" placeholder="+91 98765 43210" autocomplete="tel" required>
+          <span class="field-help">Include the country code.</span></label>
+        <button class="btn btn-primary btn-wide" type="submit">Send code</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Step 3: code / password -->
+  <section class="onboard" id="v-code" hidden>
+    <div class="steps" aria-hidden="true"><span class="on"></span><span class="on"></span><span class="on"></span></div>
+    <div class="card">
+      <div class="stepno">Step 3 of 3</div>
+      <h1 id="code-title">Enter the login code</h1>
+      <p class="lead" id="code-lead">Telegram sent a code to your Telegram app (not by SMS) for <b id="code-phone"></b>.</p>
+      <div class="alert" id="code-err" hidden></div>
+      <form id="f-code">
+        <label class="field"><span class="field-name">Login code</span>
+          <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345" required></label>
+        <button class="btn btn-primary btn-wide" type="submit">Log in</button>
+      </form>
+      <form id="f-password" hidden>
+        <label class="field"><span class="field-name">Two-step verification password</span>
+          <input type="password" name="password" autocomplete="current-password" required>
+          <span class="field-help">The extra password you set in Telegram under Privacy and Security.</span></label>
+        <button class="btn btn-primary btn-wide" type="submit">Log in</button>
+      </form>
+      <div class="after"><button class="link-btn" id="other-number">Use a different phone number</button></div>
+    </div>
+  </section>
+
+  <!-- Workspace -->
+  <section class="work" id="v-ready" hidden>
+    <aside class="side">
+      <h2>What to download</h2>
+      <form id="f-job">
+        <label class="field"><span class="field-name">Message links</span>
+          <textarea name="text" id="links" spellcheck="false" placeholder="https://t.me/c/1234567890/511-658&#10;https://t.me/channelname/100"></textarea>
+          <span class="field-help">One link per line. Add <b>-</b> and a second number for a range, like 511-658. Write it backwards (658-511) to start from the newest.</span></label>
+        <ul class="checks" id="checks" aria-live="polite"></ul>
+
+        <label class="field" style="margin-top:14px"><span class="field-name">Save to</span>
+          <span class="row"><input type="text" name="output" id="output" spellcheck="false">
+          <button type="button" class="btn btn-quiet" id="browse" hidden>Browse</button></span></label>
+
+        <div class="field">
+          <span class="field-name" id="type-label">Download</span>
+          <div class="segmented" role="radiogroup" aria-labelledby="type-label">
+            <input type="radio" name="type" id="t-all" value="all" checked><label for="t-all">Everything</label>
+            <input type="radio" name="type" id="t-video" value="video"><label for="t-video">Videos</label>
+            <input type="radio" name="type" id="t-photo" value="photo"><label for="t-photo">Photos</label>
+            <input type="radio" name="type" id="t-document" value="document"><label for="t-document">Files</label>
+          </div>
+        </div>
+
+        <label class="field"><span class="field-name">Video quality</span>
+          <select name="quality">
+            <option value="best">Best available</option>
+            <option value="1080">Up to 1080p</option>
+            <option value="720">Up to 720p</option>
+            <option value="480">Up to 480p</option>
+            <option value="worst">Smallest file</option>
+          </select>
+          <span class="field-help">Only matters when Telegram has more than one quality of a video.</span></label>
+
+        <label class="toggle"><input type="checkbox" name="reverse">
+          <span>Newest first<small>Download every range from its last message back to its first.</small></span></label>
+
+        <div class="alert" id="job-err" hidden></div>
+        <button class="btn btn-primary btn-wide" type="submit" id="start">Start download</button>
+      </form>
+    </aside>
+
+    <section class="queue" aria-labelledby="queue-title">
+      <div class="queue-head">
+        <h2 id="queue-title">Downloads</h2>
+        <button class="btn btn-quiet" id="open-folder" hidden>Open folder</button>
+        <button class="btn btn-stop" id="stop" hidden>Stop</button>
+      </div>
+      <div id="finish" class="finish" hidden></div>
+      <div class="tally" id="tally" hidden></div>
+      <p class="where" id="where" hidden></p>
+      <div id="groups" aria-live="polite"></div>
+      <div class="empty" id="empty">
+        <h3>Nothing downloading yet</h3>
+        <p>Paste message links on the left and press Start download. Each file appears here and fills up as it downloads. Files you already have are skipped, and stopped downloads pick up where they left off.</p>
+      </div>
+    </section>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const token = new URLSearchParams(location.hash.slice(1)).get("token") || sessionStorage.getItem("tme-token") || "";
+  if (token) { sessionStorage.setItem("tme-token", token); history.replaceState(null, "", location.pathname); }
+
+  const $ = (id) => document.getElementById(id);
+  const views = ["loading", "v-setup", "v-phone", "v-code", "v-ready"];
+  let state = null, pollTimer = null, lastJob = null;
+
+  async function api(path, body) {
+    const res = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "X-Token": token, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+    return data;
+  }
+
+  function show(id) { views.forEach(v => $(v).hidden = v !== id); }
+  function setError(id, msg) { const el = $(id); el.textContent = msg || ""; el.hidden = !msg; }
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.hidden = true, 3500);
+  }
+  function busy(form, on) { form.querySelectorAll("button, input, select, textarea").forEach(el => el.disabled = on); }
+
+  const size = (b) => {
+    if (b == null) return "";
+    const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+    while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+    return i ? `${b.toFixed(b < 10 ? 2 : 1)} ${u[i]}` : `${Math.round(b)} B`;
+  };
+  const time = (s) => {
+    if (!isFinite(s) || s < 0) return "";
+    s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60;
+    return h ? `${h}h ${m}m` : m ? `${m}m ${String(r).padStart(2, "0")}s` : `${r}s`;
+  };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function refresh() {
+    try { state = await api("/api/state"); }
+    catch (e) { $("loading").textContent = e.message; show("loading"); return; }
+
+    $("account").hidden = state.step !== "ready";
+    if (state.me) $("me-name").textContent = state.me.name || state.me.username || state.me.phone || "you";
+
+    if (state.step === "setup") { setError("setup-err", state.configError && !/not set/.test(state.configError) ? state.configError : ""); show("v-setup"); }
+    else if (state.step === "phone") show("v-phone");
+    else if (state.step === "code" || state.step === "password") {
+      $("code-phone").textContent = state.phone || "";
+      const pw = state.step === "password";
+      $("f-code").hidden = pw; $("f-password").hidden = !pw;
+      $("code-title").textContent = pw ? "Enter your password" : "Enter the login code";
+      $("code-lead").hidden = pw;
+      show("v-code");
+      (pw ? $("f-password") : $("f-code")).querySelector("input").focus();
+    } else {
+      if (!$("output").value) $("output").value = state.defaults.output;
+      $("browse").hidden = !state.canPickFolder;
+      show("v-ready");
+      renderJob(state.job);
+      if (state.job && state.job.status === "running") startPolling();
+    }
+  }
+
+  // ---------- Sign-in ----------
+  $("f-setup").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target; const d = Object.fromEntries(new FormData(f));
+    busy(f, true); setError("setup-err");
+    try { await api("/api/setup", d); f.reset(); await refresh(); }
+    catch (err) { setError("setup-err", err.message); }
+    finally { busy(f, false); }
+  });
+  $("f-phone").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target;
+    busy(f, true); setError("phone-err");
+    try { await api("/api/login/code", Object.fromEntries(new FormData(f))); await refresh(); }
+    catch (err) { setError("phone-err", err.message); }
+    finally { busy(f, false); }
+  });
+  for (const id of ["f-code", "f-password"]) {
+    $(id).addEventListener("submit", async (e) => {
+      e.preventDefault(); const f = e.target;
+      busy(f, true); setError("code-err");
+      try { await api("/api/login/sign-in", Object.fromEntries(new FormData(f))); f.reset(); await refresh(); }
+      catch (err) { setError("code-err", err.message); }
+      finally { busy(f, false); }
+    });
+  }
+  $("other-number").addEventListener("click", async () => { await api("/api/login/restart", {}); setError("code-err"); await refresh(); });
+  $("logout").addEventListener("click", async () => {
+    if (!confirm("Log out of Telegram on this computer? You'll need a new login code next time.")) return;
+    try { await api("/api/logout", {}); await refresh(); } catch (err) { toast(err.message); }
+  });
+
+  // ---------- Link checking ----------
+  let checkTimer = null;
+  $("links").addEventListener("input", () => { clearTimeout(checkTimer); checkTimer = setTimeout(checkLinks, 250); });
+  async function checkLinks() {
+    const text = $("links").value;
+    if (!text.trim()) { $("checks").innerHTML = ""; return; }
+    try {
+      const { links } = await api("/api/links/check", { text });
+      $("checks").innerHTML = links.map(l => l.ok
+        ? `<li><span class="dot"></span><span class="what"><b>${esc(l.private ? "Private channel " + l.channel : l.channel)}</b>, ${l.count === 1 ? `message ${l.start}` : `messages ${l.start} ${l.reversed ? "down" : "up"} to ${l.end} (${l.count})`}</span></li>`
+        : `<li class="bad"><span class="dot"></span><span>${esc(l.error.replace(/ Expected a link.*$/, ""))}</span></li>`).join("");
+    } catch (_) {}
+  }
+
+  // ---------- Folder ----------
+  $("browse").addEventListener("click", async () => {
+    try { const { path } = await api("/api/folder/pick", { current: $("output").value }); if (path) $("output").value = path; }
+    catch (err) { toast(err.message); }
+  });
+  $("open-folder").addEventListener("click", async () => {
+    try { await api("/api/folder/open", { path: lastJob ? lastJob.output : $("output").value }); }
+    catch (err) { toast(err.message); }
+  });
+
+  // ---------- Jobs ----------
+  $("f-job").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target; const fd = new FormData(f);
+    const body = { text: fd.get("text"), output: fd.get("output"), type: fd.get("type"), quality: fd.get("quality"), reverse: fd.get("reverse") === "on" };
+    setError("job-err");
+    $("start").disabled = true;
+    try { await api("/api/job/start", body); startPolling(); }
+    catch (err) { setError("job-err", err.message); $("start").disabled = false; }
+  });
+  $("stop").addEventListener("click", async () => {
+    $("stop").disabled = true;
+    try { await api("/api/job/stop", {}); } catch (err) { toast(err.message); }
+    await poll();
+  });
+
+  function startPolling() { clearTimeout(pollTimer); poll(); }
+  async function poll() {
+    try {
+      const { job } = await api("/api/job");
+      renderJob(job);
+      if (job && job.status === "running") pollTimer = setTimeout(poll, 600);
+    } catch (err) { toast(err.message); pollTimer = setTimeout(poll, 2000); }
+  }
+
+  const statusWord = { downloading: "Downloading", done: "Done", skipped: "Skipped", failed: "Failed", retrying: "Retrying", stopped: "Stopped" };
+  const linkWord = { waiting: "Waiting", reading: "Reading channel…", downloading: "", done: "", failed: "", stopped: "Stopped" };
+
+  function fileRow(it) {
+    const pct = it.total ? Math.min(100, it.bytes / it.total * 100) : 0;
+    let right = "", sub = "";
+    if (it.status === "downloading") {
+      const eta = it.speed > 0 && it.total ? time((it.total - it.bytes) / it.speed) : "";
+      right = `<b>${it.total ? pct.toFixed(0) + "%" : size(it.bytes)}</b>${it.speed > 0 ? size(it.speed) + "/s" : "starting"}${eta ? ", " + eta + " left" : ""}`;
+      sub = it.total ? `${size(it.bytes)} of ${size(it.total)}` : "";
+    } else {
+      right = `<b>${statusWord[it.status] || it.status}</b>${it.total ? size(it.total) : ""}`;
+      sub = it.note || "";
+    }
+    if (it.status === "retrying") sub = it.note;
+    if (it.status === "stopped") sub = `${it.total ? size(it.bytes) + " of " + size(it.total) + " kept" : "partial file kept"}, start again to resume`;
+    return `<div class="file ${it.status}">
+      <div class="fill" style="width:${pct}%"></div>
+      <div class="num">${it.message_id}</div>
+      <div><div class="name" title="${esc(it.name)}">${esc(it.name || "Message " + it.message_id)}</div>${sub ? `<div class="sub" title="${esc(sub)}">${esc(sub)}</div>` : ""}</div>
+      <div class="state">${right}</div></div>`;
+  }
+
+  function renderJob(job) {
+    lastJob = job;
+    const running = job && job.status === "running";
+    $("start").disabled = !!running;
+    $("stop").hidden = !running; $("stop").disabled = false;
+    $("open-folder").hidden = !job;
+    $("empty").hidden = !!job;
+    $("tally").hidden = !job; $("where").hidden = !job;
+    if (!job) { $("groups").innerHTML = ""; $("finish").hidden = true; return; }
+
+    const items = job.items;
+    const count = (s) => items.filter(i => i.status === s).length;
+    const done = count("done"), skipped = count("skipped"), failed = count("failed") + job.links.filter(l => l.status === "failed").length;
+    const active = items.filter(i => i.status === "downloading" || i.status === "retrying");
+    const bytes = items.reduce((a, i) => a + (i.status === "done" ? (i.total || i.bytes || 0) : (i.status === "downloading" || i.status === "retrying") ? i.bytes : 0), 0);
+    const speed = active.reduce((a, i) => a + (i.speed || 0), 0);
+
+    $("tally").innerHTML = `
+      <div class="t-done"><b>${done}</b><span>downloaded</span></div>
+      <div><b>${skipped}</b><span>already had</span></div>
+      <div class="t-fail"><b>${failed}</b><span>failed</span></div>
+      <div class="t-total"><b>${size(bytes) || "0 B"}</b><span>${running && speed ? size(speed) + "/s now" : "saved this run"}</span></div>`;
+    $("where").textContent = `Saving to ${job.output}`;
+
+    $("groups").innerHTML = job.links.map((l, idx) => {
+      const its = items.filter(i => i.link === idx);
+      const range = l.count === 1 ? `message ${l.start}` : `messages ${l.start}–${l.end}${l.reversed ? ", newest first" : ""}`;
+      let note = linkWord[l.status] || "";
+      if (l.status === "done" || l.status === "downloading") {
+        const media = its.length;
+        const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+        note = l.found == null ? "" : l.status === "downloading"
+          ? `${plural(l.found, "message")} found`
+          : `${plural(l.found, "message")} found, ${plural(media, "file")}`;
+        if (l.status === "done" && l.found != null && media === 0) note = `${plural(l.found, "message")} found, none with ${job.options && job.options.type !== "all" ? "matching " : ""}media`;
+      }
+      return `<div class="group">
+        <div class="group-head"><b>${esc(l.title || l.channel)}</b><span>${esc(range)}</span>${l.error ? `<span class="err">${esc(l.error)}</span>` : note ? `<span>${esc(note)}</span>` : ""}</div>
+        ${its.map(fileRow).join("")}</div>`;
+    }).join("");
+
+    const fin = $("finish");
+    if (job.status === "done" || job.status === "stopped") {
+      const secs = job.finished && job.started ? job.finished - job.started : 0;
+      const stopped = job.status === "stopped";
+      fin.innerHTML = `<p><b>${stopped ? "Download stopped" : failed ? "Finished with some problems" : "All done"}</b><span>${
+        stopped ? "Press Start download again with the same links to continue where it stopped."
+        : `${done} downloaded, ${skipped} already had, ${failed} failed${secs ? ", in " + time(secs) : ""}.${failed ? " Start again with the same links to retry the failed ones." : ""}`}</span></p>`;
+      fin.hidden = false;
+    } else fin.hidden = true;
+  }
+
+  refresh();
+})();
+</script>
+</body>
+</html>
